@@ -40,11 +40,11 @@ const DEFAULT_LABELS = [
 ];
 
 const URGENCY = [
-  { key: 'overdue',   title: '🔴 Vencidos — atenção imediata', tone: 'red' },
-  { key: 'warning',   title: '🟡 Perto de vencer',             tone: 'amber' },
-  { key: 'ok',        title: '🟢 Prazo longo',                 tone: 'green' },
-  { key: 'neutral',   title: '⚪ Sem prazo definido',          tone: 'slate' },
-  { key: 'completed', title: '✅ Concluídos',                   tone: 'done' }
+  { key: 'overdue',   title: 'Vencidos', tone: 'red' },
+  { key: 'warning',   title: 'Perto de vencer',             tone: 'amber' },
+  { key: 'ok',        title: 'Prazo longo',                 tone: 'green' },
+  { key: 'neutral',   title: 'Sem prazo definido',          tone: 'slate' },
+  { key: 'completed', title: 'Concluídos',                   tone: 'done' }
 ];
 
 const STAT_CARDS = [
@@ -53,7 +53,7 @@ const STAT_CARDS = [
   { key: 'warning',   label: 'Perto de vencer', tone: 'amber' },
   { key: 'ok',        label: 'Prazo longo',     tone: 'green' },
   { key: 'neutral',   label: 'Sem prazo',       tone: 'slate' },
-  { key: 'completed', label: '✓ Concluídos',    tone: 'done' }
+  { key: 'completed', label: 'Concluídos',    tone: 'done' }
 ];
 
 const svg = (d, cls = 'ic') =>
@@ -374,7 +374,7 @@ const Sync = {
         cards: [...this.pending.cards], deletes: [...this.pending.deletes], config: this.pending.config
       }));
     } catch (e) {
-      toast('⚠️ Não foi possível gravar a cópia local deste navegador.');
+      toast('Não foi possível gravar a cópia local deste navegador.');
     }
   },
 
@@ -514,13 +514,13 @@ async function refreshFromCloud(quiet) {
       if (getCard(drawer.id)) openView(drawer.id); else closeDrawer(true);
     }
   } catch (e) {
-    if (!quiet) toast('⚠️ Não foi possível atualizar da nuvem.');
+    if (!quiet) toast('Não foi possível atualizar da nuvem.');
   }
 }
 
 /* Gravação: sempre por estas funções */
 function canWrite() {
-  if (Sync.readOnly) { toast('⚠️ Sem conexão com a nuvem: modo somente leitura. Recarregue a página.'); return false; }
+  if (Sync.readOnly) { toast('Sem conexão com a nuvem: modo somente leitura. Recarregue a página.'); return false; }
   return true;
 }
 function touchCard(card) { card.updatedAt = nowISO(); Sync.markCard(card.id); }
@@ -618,6 +618,10 @@ function visibleCards() {
 }
 
 /* ---------- 6. Renderização ---------- */
+const MONTHS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const TYPE_ROW = { overdue: 'r-overdue', warning: 'r-warning', ok: 'r-ok', neutral: 'r-neutral', completed: 'r-completed', trash: 'r-trash' };
+const STATUS_DOT = { overdue: 'var(--vencido)', warning: 'var(--perto)', ok: 'var(--longo)', neutral: 'var(--semprazo)', completed: 'var(--concluido)' };
+
 function renderAll() {
   renderFilters();
   renderStats();
@@ -625,21 +629,34 @@ function renderAll() {
   renderSyncBadge();
 }
 
-function renderFilters() {
-  const lf = $('#labelFilter');
-  lf.innerHTML = `<option value="all">Todas as etiquetas</option>` +
-    store.labels.map(l => `<option value="${esc(l.id)}">${esc(l.name)}</option>`).join('');
-  lf.value = store.labels.some(l => l.id === ui.label) ? ui.label : (ui.label = 'all');
-
-  const sf = $('#listFilter');
-  sf.innerHTML = `<option value="all">Todas as etapas</option>` +
-    store.lists.map(l => `<option value="${esc(l.id)}">${esc(l.title)}</option>`).join('');
-  sf.value = store.lists.some(l => l.id === ui.list) ? ui.list : (ui.list = 'all');
-
-  $('#groupBy').value = ui.groupBy;
-  $('#warningDays').value = warningDays();
+function navItem({ action, attrs = '', sel, dot, square, name, count }) {
+  return `<button class="nav-item ${sel ? 'sel' : ''}" data-action="${action}" ${attrs}>
+    ${dot ? `<i class="${square ? 'q' : ''}" style="--c:${dot}"></i>` : ''}<span class="nome">${esc(name)}</span>${count !== undefined ? `<em>${count}</em>` : ''}</button>`;
 }
 
+/** Etiquetas e etapas na barra lateral (filtros) */
+function renderFilters() {
+  if (!store.labels.some(l => l.id === ui.label)) ui.label = 'all';
+  if (!store.lists.some(l => l.id === ui.list)) ui.list = 'all';
+  const open = liveCards().filter(c => !c.completed);
+  $('#navLabels').innerHTML = `<h3>Etiquetas</h3>` + (store.labels.length ? store.labels.map(l => navItem({
+    action: 'filter-label', attrs: `data-id="${esc(l.id)}"`, sel: ui.label === l.id, dot: (COLORS[l.color] || COLORS.slate).dot, square: true,
+    name: l.name, count: open.filter(c => (c.labels || []).includes(l.id)).length || undefined
+  })).join('') : '<p class="pad-s xs">Nenhuma etiqueta.</p>');
+  $('#navLists').innerHTML = `<h3>Etapas</h3>` + store.lists.map(l => navItem({
+    action: 'filter-list', attrs: `data-id="${esc(l.id)}"`, sel: ui.list === l.id,
+    name: l.title, count: liveCards().filter(c => c.listId === l.id).length
+  })).join('');
+  $('#groupBy').value = ui.groupBy;
+  $('#warningDays').value = warningDays();
+
+  const chips = [];
+  if (ui.label !== 'all') chips.push(`<span class="chip">Etiqueta: ${esc((getLabel(ui.label) || {}).name)}<button data-action="filter-label" data-id="${esc(ui.label)}" title="Remover filtro" aria-label="Remover filtro">✕</button></span>`);
+  if (ui.list !== 'all') chips.push(`<span class="chip">Etapa: ${esc(listTitle(ui.list))}<button data-action="filter-list" data-id="${esc(ui.list)}" title="Remover filtro" aria-label="Remover filtro">✕</button></span>`);
+  $('#activeFilters').innerHTML = chips.join('');
+}
+
+/** Situações na barra lateral + título da área principal */
 function renderStats() {
   const counts = { active: 0, overdue: 0, warning: 0, ok: 0, neutral: 0, completed: 0 };
   liveCards().filter(matchesFilters).forEach(c => {
@@ -647,20 +664,25 @@ function renderStats() {
     if (t === 'completed') counts.completed++;
     else { counts.active++; counts[t]++; }
   });
-  const totalOpen = liveCards().filter(c => !c.completed).length;
-  $('#activeCounter').textContent = `${totalOpen} em aberto`;
   const tc = trashCards().length;
-  $('#menuTrashCount').textContent = tc ? `(${tc})` : '';
+  const dotOf = { overdue: STATUS_DOT.overdue, warning: STATUS_DOT.warning, ok: STATUS_DOT.ok, neutral: STATUS_DOT.neutral, completed: STATUS_DOT.completed };
+  $('#navStatus').innerHTML = `<h3>Situação</h3>` +
+    STAT_CARDS.map(s => navItem({ action: 'status', attrs: `data-status="${s.key}"`, sel: ui.status === s.key, dot: dotOf[s.key], name: s.label, count: counts[s.key] })).join('') +
+    navItem({ action: 'status', attrs: 'data-status="trash"', sel: ui.status === 'trash', name: 'Lixeira', count: tc });
+  renderHeader(counts);
+}
 
-  $('#statCards').innerHTML = STAT_CARDS.map(s => `
-    <button class="stat t-${s.tone} ${ui.status === s.key ? 'sel' : ''}" data-action="status" data-status="${s.key}">
-      <span class="stat-l">${s.label}</span>
-      <span class="stat-n">${counts[s.key]}</span>
-    </button>`).join('') + (tc || ui.status === 'trash' ? `
-    <button class="stat t-trash ${ui.status === 'trash' ? 'sel' : ''}" data-action="status" data-status="trash">
-      <span class="stat-l">🗑️ Lixeira</span>
-      <span class="stat-n">${tc}</span>
-    </button>` : '');
+function renderHeader(counts) {
+  const st = STAT_CARDS.find(s => s.key === ui.status);
+  $('#viewTitle').textContent = ui.status === 'trash' ? 'Lixeira' : (st ? st.label : 'Expedientes');
+  const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const today = t.charAt(0).toUpperCase() + t.slice(1);
+  const overdue = liveCards().filter(c => cardStatus(c).type === 'overdue').length;
+  let msg;
+  if (ui.status === 'trash') msg = `Itens excluídos ficam aqui por ${TRASH_DAYS} dias.`;
+  else if (overdue) msg = `<b>${overdue} ${overdue === 1 ? 'vencido precisa' : 'vencidos precisam'}</b> de resposta.`;
+  else msg = 'Nenhum expediente vencido.';
+  $('#viewSub').innerHTML = `${today}. ${msg}`;
 }
 
 function renderSyncBadge() {
@@ -668,19 +690,17 @@ function renderSyncBadge() {
   if (!el) return;
   let cls = 'sync', txt = '', title = '';
   if (!CLOUD_CONFIGURED) {
-    cls += ' s-local'; txt = '💾 Modo local'; title = 'Dados só neste navegador. Configure a nuvem para backup automático.';
+    cls += ' s-local'; txt = 'Salvo só neste navegador'; title = 'Configure a nuvem para ter backup automático.';
   } else if (Sync.readOnly) {
-    cls += ' s-err'; txt = '⚠️ Sem nuvem'; title = 'Não foi possível carregar a conexão com a nuvem. Somente leitura.';
-  } else if (Sync.busy) {
-    cls += ' s-busy'; txt = '⟳ Salvando…';
-  } else if (Sync.error || (Sync.hasPending() && !navigator.onLine)) {
-    cls += ' s-err'; txt = `⚠️ ${Sync.pendingCount()} pendente(s)`; title = 'Sem conexão: as alterações estão guardadas neste navegador e serão enviadas automaticamente.';
-  } else if (Sync.hasPending()) {
-    cls += ' s-busy'; txt = '⟳ Salvando…';
+    cls += ' s-err'; txt = 'Sem conexão com a nuvem'; title = 'Somente leitura. Verifique a internet e recarregue.';
+  } else if (Sync.busy || (Sync.hasPending() && !Sync.error && navigator.onLine)) {
+    cls += ' s-busy'; txt = 'Salvando na nuvem…';
+  } else if (Sync.error || Sync.hasPending()) {
+    cls += ' s-err'; txt = `${Sync.pendingCount()} alteração(ões) aguardando envio`; title = 'Estão guardadas neste navegador e serão enviadas assim que a conexão voltar.';
   } else if (Sync.lastOk) {
-    cls += ' s-ok'; txt = `☁ Salvo ${Sync.lastOk.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; title = 'Todas as alterações estão na nuvem.';
+    cls += ' s-ok'; txt = `Salvo na nuvem às ${Sync.lastOk.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`; title = 'Todas as alterações estão na nuvem.';
   } else {
-    cls += ' s-ok'; txt = '☁ Nuvem';
+    cls += ' s-ok'; txt = 'Conectado à nuvem';
   }
   el.className = cls;
   el.textContent = txt;
@@ -690,19 +710,30 @@ function renderSyncBadge() {
 function labelPill(id) {
   const l = getLabel(id) || { name: id, color: 'slate' };
   const c = COLORS[l.color] || COLORS.slate;
-  return `<span class="lbl-pill" style="background:${c.bg};color:${c.fg};border-color:${c.bd}">${esc(l.name)}</span>`;
+  return `<span class="lbl-pill" style="background:${c.bg};color:${c.fg}">${esc(l.name)}</span>`;
 }
 
+const REF_FIELDS = [['Prot.', 'protocolo'], ['Memo', 'memorando'], ['Outros', 'outros']];
+
 function refsHTML(card, big) {
-  const items = [['Prot.', card.protocolo], ['Memo', card.memorando], ['Outros', card.outros]].filter(x => x[1]);
+  const items = REF_FIELDS.map(([k, f]) => [k, card[f]]).filter(x => x[1]);
   if (!items.length) return `<span class="muted xs">${card.refOriginal ? esc(card.refOriginal) : 'Sem número'}</span>`;
   return items.map(([k, v]) => `
-    <div class="ref">
-      <span class="ref-k">${k}</span>
-      <button type="button" class="ref-v ${big ? 'big' : ''}" data-action="copy" data-text="${esc(v)}" title="Copiar">
-        <span class="trunc">${esc(v)}</span>${ICON.copy}
-      </button>
-    </div>`).join('');
+    <div class="ref"><span class="ref-k">${k}</span>
+      <button type="button" class="ref-v ${big ? 'big' : ''}" data-action="copy" data-text="${esc(v)}" title="Clique para copiar">
+        <span class="trunc">${esc(v)}</span>${ICON.copy}</button></div>`).join('');
+}
+
+function folhinha(card, st) {
+  const d = parseLocalDate(card.dueDate);
+  if (!d) return `<div class="folhinha vazia" aria-label="Sem prazo"><b>—</b><span>sem prazo</span></div>`;
+  return `<div class="folhinha" aria-label="Prazo ${fmtDate(card.dueDate)}" title="${fmtDate(card.dueDate)}"><b>${String(d.getDate()).padStart(2, '0')}</b><span>${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' ' + String(d.getFullYear()).slice(2) : ''}</span></div>`;
+}
+
+function statusText(card, st) {
+  if (st.type === 'completed') return card.completedAt ? `Concluído em ${fmtDate(card.completedAt)}` : 'Concluído';
+  if (st.type === 'neutral') return 'Sem prazo definido';
+  return st.label;
 }
 
 function rowHTML(card) {
@@ -711,56 +742,50 @@ function rowHTML(card) {
   const hasNotes = !!stripHTML(card.notes);
   const linked = caseMembers(card).length;
   const listOpts = store.lists.map(l => `<option value="${esc(l.id)}" ${l.id === card.listId ? 'selected' : ''}>${esc(l.title)}</option>`).join('');
+  const pills = (card.labels || []).length ? `<div class="pills">${card.labels.map(labelPill).join('')}</div>` : '';
+  const refsInline = REF_FIELDS.filter(([, f]) => card[f]).map(([k, f]) => `${k} ${esc(card[f])}`).join('&emsp;');
   return `
-  <tr class="row r-${st.type}" data-action="view" data-id="${esc(card.id)}">
-    <td class="c-check" data-action="noop">
+  <div class="linha ${TYPE_ROW[st.type]}" data-action="view" data-id="${esc(card.id)}">
+    <div class="c-check" data-action="noop">
       <button type="button" class="check ${done ? 'on' : ''}" data-action="toggle-done" data-id="${esc(card.id)}"
-        title="${done ? 'Reabrir expediente' : 'Concluir expediente'}">${done ? ICON.check : ''}</button>
-    </td>
-    <td class="c-due">
-      <div class="due">${st.dateText}</div>
-      <span class="badge ${st.badge}">${st.label}</span>
-      ${done && card.completedAt ? `<div class="muted xxs">em ${fmtDate(card.completedAt)}</div>` : ''}
-    </td>
-    <td class="c-refs" data-action="noop">${refsHTML(card)}</td>
-    <td class="c-title">
+        title="${done ? 'Reabrir expediente' : 'Concluir expediente'}" aria-label="${done ? 'Reabrir expediente' : 'Concluir expediente'}">${done ? ICON.check : ''}</button>
+    </div>
+    ${folhinha(card, st)}
+    <div class="c-refs" data-action="noop">${refsHTML(card)}</div>
+    <div class="c-title">
       <span class="title ${done ? 'strike' : ''}">${esc(card.title)}</span>
-      <span class="tags-inline">
-        ${hasNotes ? '<span class="mini m-obs" title="Possui observações">Obs.</span>' : ''}
-        ${linked ? `<span class="mini m-case" title="Caso com ${linked + 1} expedientes vinculados">↺ ${linked + 1}</span>` : ''}
-      </span>
-    </td>
-    <td class="c-labels">${(card.labels || []).length ? `<div class="pills">${card.labels.map(labelPill).join('')}</div>` : '<span class="muted xs">—</span>'}</td>
-    <td class="c-list" data-action="noop">
-      <select class="input sm" data-change="move-list" data-id="${esc(card.id)}" aria-label="Etapa">${listOpts}</select>
-    </td>
-    <td class="c-act" data-action="noop">
-      <button type="button" class="btn icon ghost sm" data-action="view" data-id="${esc(card.id)}" title="Visualizar">${ICON.eye}</button>
-      <button type="button" class="btn icon ghost sm" data-action="edit" data-id="${esc(card.id)}" title="Editar">${ICON.edit}</button>
-      <button type="button" class="btn icon ghost sm danger" data-action="trash" data-id="${esc(card.id)}" title="Mover para a lixeira">${ICON.trash}</button>
-    </td>
-  </tr>`;
+      <div class="status-line">
+        <small class="st">${statusText(card, st)}</small>
+        ${hasNotes ? '<small>com observações</small>' : ''}
+        ${linked ? `<small class="caso">caso com ${linked + 1} expedientes</small>` : ''}
+      </div>
+      ${refsInline ? `<div class="refs-inline">${refsInline}</div>` : ''}
+      ${pills}
+    </div>
+    <div class="c-labels">${pills}</div>
+    <div class="c-list" data-action="noop">
+      <select data-change="move-list" data-id="${esc(card.id)}" aria-label="Etapa">${listOpts}</select>
+    </div>
+    <div class="c-act" data-action="noop">
+      <button type="button" class="btn icon ghost sm" data-action="view" data-id="${esc(card.id)}" title="Ver" aria-label="Ver">${ICON.eye}</button>
+      <button type="button" class="btn icon ghost sm" data-action="edit" data-id="${esc(card.id)}" title="Editar" aria-label="Editar">${ICON.edit}</button>
+      <button type="button" class="btn icon ghost sm danger" data-action="trash" data-id="${esc(card.id)}" title="Mover para a lixeira" aria-label="Mover para a lixeira">${ICON.trash}</button>
+    </div>
+  </div>`;
 }
 
-function sortTh(field, label, cls = '') {
-  const icon = ui.sortField !== field ? '<span class="sort-i">↕</span>' : `<span class="sort-i on">${ui.sortAsc ? '↑' : '↓'}</span>`;
-  return `<th class="${cls} sortable" data-action="sort" data-field="${field}">${label} ${icon}</th>`;
+function sortTh(field, label) {
+  const on = ui.sortField === field;
+  return `<button type="button" class="sortable ${on ? 'on' : ''}" data-action="sort" data-field="${field}">${label}<span class="seta">${on ? (ui.sortAsc ? '↑' : '↓') : ''}</span></button>`;
 }
 
 function tableHTML(cards) {
   return `
-  <div class="table-wrap"><table class="grid">
-    <thead><tr>
-      <th class="c-check" title="Concluir">✓</th>
-      ${sortTh('dueDate', 'Prazo', 'c-due')}
-      ${sortTh('ref', 'Protocolo / Memo / Outros', 'c-refs')}
-      ${sortTh('title', 'Assunto', 'c-title')}
-      <th class="c-labels">Etiquetas</th>
-      ${sortTh('list', 'Etapa', 'c-list')}
-      <th class="c-act">Ações</th>
-    </tr></thead>
-    <tbody>${cards.map(rowHTML).join('')}</tbody>
-  </table></div>`;
+    <div class="linha cab">
+      <span></span>${sortTh('dueDate', 'Prazo')}${sortTh('ref', 'Números')}${sortTh('title', 'Assunto')}
+      <span class="c-labels">Etiquetas</span>${sortTh('list', 'Etapa')}<span></span>
+    </div>
+    ${cards.map(rowHTML).join('')}`;
 }
 
 function buildGroups(cards) {
@@ -771,15 +796,14 @@ function buildGroups(cards) {
     })).filter(g => g.cards.length);
   }
   if (ui.groupBy === 'list') {
-    const groups = store.lists.map(l => ({
+    return store.lists.map(l => ({
       key: `l:${l.id}`, title: l.title, tone: l.isDone ? 'done' : 'slate', doneGroup: l.isDone,
       cards: cards.filter(c => c.listId === l.id)
-    }));
-    return groups.filter(g => g.cards.length);
+    })).filter(g => g.cards.length);
   }
   return [
     { key: 'n:open', title: 'Expedientes', tone: 'slate', doneGroup: false, cards: cards.filter(c => !c.completed) },
-    { key: 'n:done', title: '✅ Concluídos', tone: 'done', doneGroup: true, cards: cards.filter(c => c.completed) }
+    { key: 'n:done', title: 'Concluídos', tone: 'done', doneGroup: true, cards: cards.filter(c => c.completed) }
   ].filter(g => g.cards.length);
 }
 
@@ -791,13 +815,17 @@ function isCollapsed(g) {
 
 function sectionHTML(g) {
   const col = isCollapsed(g);
+  const n = g.cards.length;
   return `
-  <section class="group">
-    <div class="group-head g-${g.tone}" data-action="toggle-group" data-key="${esc(g.key)}">
-      <div class="group-title ${col ? 'collapsed' : ''}">${ICON.chevron}<h2>${esc(g.title)}</h2><span class="count">${g.cards.length}</span></div>
-      <span class="muted xs no-print">${col ? 'Clique para expandir' : 'Clique para recolher'}</span>
+  <section class="group g-${g.tone}">
+    <div class="group-head" data-action="toggle-group" data-key="${esc(g.key)}" data-collapsed="${col ? 1 : 0}" role="button" aria-expanded="${!col}">
+      <h2>${esc(g.title)}</h2><span class="count">${n}</span><span class="alt no-print">${col ? 'Mostrar' : 'Recolher'}</span>
     </div>
-    ${col ? '' : tableHTML(g.cards)}
+    <div class="cartela">
+      ${col
+        ? `<div class="recolhido" data-action="toggle-group" data-key="${esc(g.key)}" data-collapsed="1">${n} ${n === 1 ? 'expediente' : 'expedientes'}${g.doneGroup ? `. ${n === 1 ? 'Fica' : 'Ficam'} aqui até ${n === 1 ? 'ser reaberto' : 'serem reabertos'}` : ''}. Clique para mostrar.</div>`
+        : tableHTML(g.cards)}
+    </div>
   </section>`;
 }
 
@@ -805,13 +833,12 @@ function emptyHTML() {
   const noData = liveCards().length === 0;
   return `
   <div class="empty">
-    <div class="empty-ic">📭</div>
-    <h3>${noData ? 'Nenhum expediente cadastrado ainda' : 'Nenhum expediente encontrado'}</h3>
-    <p class="muted">${noData ? 'Cadastre um novo expediente ou importe o seu backup (.json) da versão anterior.' : 'Não há registros para os filtros selecionados.'}</p>
+    <h3>${noData ? 'Nenhum expediente cadastrado' : 'Nenhum expediente encontrado'}</h3>
+    <p class="muted">${noData ? 'Cadastre o primeiro expediente ou importe o backup (.json) da versão anterior.' : 'Nada corresponde à busca e aos filtros escolhidos.'}</p>
     <div class="row-inline center">
       ${noData
         ? `<button class="btn primary" data-action="new">Novo expediente</button><button class="btn" data-action="pick-import">Importar backup (.json)</button>`
-        : `<button class="btn dark" data-action="reset-filters">Limpar filtros</button>`}
+        : `<button class="btn" data-action="reset-filters">Limpar busca e filtros</button>`}
     </div>
   </div>`;
 }
@@ -819,31 +846,29 @@ function emptyHTML() {
 function trashHTML() {
   const items = trashCards().sort((a, b) => (b.deletedAt || '').localeCompare(a.deletedAt || ''));
   if (!items.length) {
-    return `<div class="empty"><div class="empty-ic">🗑️</div><h3>A lixeira está vazia</h3>
-      <p class="muted">Expedientes excluídos ficam aqui por ${TRASH_DAYS} dias antes de serem apagados.</p>
-      <button class="btn" data-action="status" data-status="active">Voltar ao painel</button></div>`;
+    return `<div class="empty"><h3>A lixeira está vazia</h3>
+      <p class="muted">Expedientes excluídos ficam aqui por ${TRASH_DAYS} dias e depois são apagados.</p>
+      <button class="btn" data-action="status" data-status="active">Voltar aos expedientes em aberto</button></div>`;
   }
   const rows = items.map(c => {
     const left = Math.max(0, TRASH_DAYS - Math.floor((Date.now() - new Date(c.deletedAt).getTime()) / DAY_MS));
-    return `<tr class="row r-trash">
-      <td class="c-due"><div class="due">${fmtDate(c.deletedAt)}</div><span class="badge b-slate">${left === 1 ? 'resta 1 dia' : `restam ${left} dias`}</span></td>
-      <td class="c-refs">${refsHTML(c)}</td>
-      <td class="c-title"><span class="title">${esc(c.title)}</span></td>
-      <td class="c-act wide">
+    return `<div class="linha lixeira r-trash">
+      <div><div class="strong">${fmtDate(c.deletedAt)}</div><div class="muted xs">${left === 1 ? 'resta 1 dia' : `restam ${left} dias`}</div></div>
+      <div class="c-refs">${refsHTML(c)}</div>
+      <div class="c-title"><span class="title">${esc(c.title)}</span></div>
+      <div class="c-act">
         <button class="btn sm" data-action="restore" data-id="${esc(c.id)}">${ICON.restore} Restaurar</button>
         <button class="btn sm danger-text" data-action="purge" data-id="${esc(c.id)}">Excluir de vez</button>
-      </td></tr>`;
+      </div></div>`;
   }).join('');
   return `
-  <section class="group">
-    <div class="group-head g-slate">
-      <div class="group-title"><h2>🗑️ Lixeira</h2><span class="count">${items.length}</span></div>
-      <button class="btn sm danger-text" data-action="empty-trash">Esvaziar lixeira</button>
+  <section class="group g-slate">
+    <div class="group-head"><h2>Na lixeira</h2><span class="count">${items.length}</span>
+      <button class="btn sm danger-text" style="margin-left:auto" data-action="empty-trash">Esvaziar lixeira</button></div>
+    <div class="cartela">
+      <div class="linha lixeira cab"><span>Excluído em</span><span>Números</span><span>Assunto</span><span></span></div>
+      ${rows}
     </div>
-    <p class="muted xs pad">Itens são apagados automaticamente após ${TRASH_DAYS} dias. Restaurar devolve o expediente ao painel como estava.</p>
-    <div class="table-wrap"><table class="grid">
-      <thead><tr><th class="c-due">Excluído em</th><th class="c-refs">Protocolo / Memo / Outros</th><th class="c-title">Assunto</th><th class="c-act wide">Ações</th></tr></thead>
-      <tbody>${rows}</tbody></table></div>
   </section>`;
 }
 
@@ -883,8 +908,11 @@ async function closeDrawer(force) {
   setTimeout(() => { if (!drawer.open) $('#drawerBackdrop').hidden = true; }, 220);
 }
 
-function statusBanner(st) {
-  return `<div class="banner-st ${st.badge.replace('pulse', '')}"><span>Prazo: <b>${st.label}</b></span><span>${st.dateText}</span></div>`;
+function statusBanner(card) {
+  const st = cardStatus(card);
+  const when = card.dueDate ? `Prazo em ${fmtDate(card.dueDate)}` : 'Nenhuma data de prazo informada';
+  return `<div class="banner-st ${TYPE_ROW[st.type]}">${folhinha(card, st)}
+    <div class="st-txt"><b>${statusText(card, st)}</b><span>${when}</span></div></div>`;
 }
 
 function openView(id) {
@@ -900,12 +928,12 @@ function openView(id) {
   $('#drawerSub').textContent = card.completed ? `Concluído${card.completedAt ? ' em ' + fmtDate(card.completedAt) : ''}` : listTitle(card.listId);
 
   $('#drawerBody').innerHTML = `
-    ${statusBanner(st)}
+    ${statusBanner(card)}
     <h3 class="view-title ${card.completed ? 'strike' : ''}">${esc(card.title)}</h3>
     <div class="view-grid">
-      <div class="view-refs">${refsHTML(card, true)}</div>
-      <div class="kv"><span class="k">Etapa</span><span class="v">${esc(listTitle(card.listId))}</span></div>
-      <div class="kv"><span class="k">Etiquetas</span><span class="v">${(card.labels || []).length ? `<span class="pills">${card.labels.map(labelPill).join('')}</span>` : '—'}</span></div>
+      <span class="k">Números</span><div class="v">${refsHTML(card, true)}</div>
+      <span class="k">Etapa</span><span class="v">${esc(listTitle(card.listId))}</span>
+      <span class="k">Etiquetas</span><span class="v">${(card.labels || []).length ? `<span class="pills">${card.labels.map(labelPill).join('')}</span>` : '<span class="muted">Nenhuma</span>'}</span>
     </div>
     <div class="view-sec">
       <div class="sec-h">Observações</div>
@@ -920,7 +948,7 @@ function openView(id) {
           return `<li><button class="case-item" data-action="view" data-id="${esc(m.id)}">
             <span class="case-date">${fmtDate(m.createdAt)}</span>
             <span class="case-t">${esc(m.title)}</span>
-            <span class="badge ${ms.badge.replace('pulse', '')}">${ms.label}</span>
+            <span class="xs strong ${TYPE_ROW[ms.type]}" style="color:var(--c)">${statusText(m, ms)}</span>
           </button></li>`;
         }).join('')}
       </ul>
@@ -935,7 +963,7 @@ function openView(id) {
     <button class="btn ghost danger-text" data-action="trash" data-id="${esc(card.id)}">${ICON.trash} Lixeira</button>
     <div class="row-inline">
       <button class="btn" data-action="new-return" data-id="${esc(card.id)}" title="Cadastrar novo expediente vinculado a este caso">${ICON.link} Novo retorno</button>
-      <button class="btn ${card.completed ? '' : 'success'}" data-action="toggle-done" data-id="${esc(card.id)}">${card.completed ? '↺ Reabrir' : '✓ Concluir'}</button>
+      <button class="btn ${card.completed ? '' : 'success'}" data-action="toggle-done" data-id="${esc(card.id)}">${card.completed ? 'Reabrir' : 'Concluir'}</button>
       <button class="btn primary" data-action="edit" data-id="${esc(card.id)}">${ICON.edit} Editar</button>
     </div>`;
   showDrawer();
@@ -1029,7 +1057,7 @@ function openForm(mode, id, opts = {}) {
     ? `<span></span><div class="row-inline">
          <button class="btn ghost" data-action="close-drawer">Cancelar</button>
          <button class="btn primary" data-action="create-save">Cadastrar expediente</button></div>`
-    : `<span id="saveState" class="save-state ok">✓ Tudo salvo</span>
+    : `<span id="saveState" class="save-state ok">Tudo salvo</span>
        <div class="row-inline"><button class="btn primary" data-action="finish-edit">Concluir edição</button></div>`;
   showDrawer();
   $('#drawerBody').scrollTop = 0;
@@ -1055,7 +1083,7 @@ function renderFormLabels() {
     const on = drawer.labels.includes(l.id);
     const c = COLORS[l.color] || COLORS.slate;
     const style = on ? `background:${c.bg};color:${c.fg};border-color:${c.bd}` : '';
-    return `<button type="button" class="lbl-pill pick ${on ? 'on' : ''}" style="${style}" data-action="toggle-label" data-id="${esc(l.id)}">${on ? '✓ ' : '+ '}${esc(l.name)}</button>`;
+    return `<button type="button" class="lbl-pill pick ${on ? 'on' : ''}" style="${style}" data-action="toggle-label" data-id="${esc(l.id)}">${on ? '' : '+ '}${esc(l.name)}</button>`;
   }).join('') || '<span class="muted xs">Nenhuma etiqueta cadastrada.</span>';
 }
 
@@ -1071,7 +1099,7 @@ function updateFormStatus() {
   if (!box) return;
   const dueDate = ($('#fDue') || {}).value || '';
   const listId = ($('#fList') || {}).value;
-  box.innerHTML = statusBanner(cardStatus({ dueDate, listId, completed: isListDone(getList(listId)) }));
+  box.innerHTML = statusBanner({ dueDate, listId, completed: isListDone(getList(listId)) });
 }
 
 function updateDupBox() {
@@ -1121,15 +1149,15 @@ function commitEdit(final) {
   if (!canWrite()) return false;
   const v = readForm();
   if (!v.title) {
-    setSaveState('warn', '⚠️ Informe o assunto para salvar');
-    if (final) toast('⚠️ O assunto estava vazio: essa alteração não foi salva.');
+    setSaveState('warn', 'Informe o assunto para salvar');
+    if (final) toast('O assunto estava vazio: essa alteração não foi salva.');
     return false;
   }
   Object.assign(card, { title: v.title, protocolo: v.protocolo, memorando: v.memorando, outros: v.outros, dueDate: v.dueDate, notes: v.notes, labels: v.labels });
   if (card.listId !== v.listId) setCardList(card, v.listId);
   touchCard(card);
   drawer.dirty = false;
-  setSaveState('ok', `✓ Salvo às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
+  setSaveState('ok', `Salvo às ${new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`);
   renderStats(); renderWorkspace();
   return true;
 }
@@ -1137,7 +1165,7 @@ function commitEdit(final) {
 function createFromForm() {
   if (!canWrite()) return;
   const v = readForm();
-  if (!v.title) { toast('⚠️ Informe o assunto do expediente.'); $('#fTitle').focus(); return; }
+  if (!v.title) { toast('Informe o assunto do expediente.'); $('#fTitle').focus(); return; }
   const card = normalizeCard({
     id: newId('card'), title: v.title, protocolo: v.protocolo, memorando: v.memorando, outros: v.outros,
     listId: v.listId, dueDate: v.dueDate, notes: v.notes, labels: v.labels, completed: false,
@@ -1157,7 +1185,7 @@ function createFromForm() {
   touchCard(card);
   closeDrawer(true);
   renderAll();
-  toast(isReturn ? '✅ Retorno cadastrado e vinculado ao caso.' : '✅ Expediente cadastrado!');
+  toast(isReturn ? 'Retorno cadastrado e vinculado ao caso.' : 'Expediente cadastrado!');
 }
 
 /* ---------- 8. Modais (etiquetas, etapas) e confirmação ---------- */
@@ -1226,7 +1254,7 @@ function createLabel(name) {
   const clean = (name || '').trim();
   if (!clean) return null;
   const exists = store.labels.find(l => l.name.toLowerCase() === clean.toLowerCase());
-  if (exists) { toast('⚠️ Já existe uma etiqueta com esse nome.'); return exists; }
+  if (exists) { toast('Já existe uma etiqueta com esse nome.'); return exists; }
   const lbl = { id: newId('TAG'), name: clean, color: ui.newLabelColor };
   store.labels.push(lbl);
   touchConfig();
@@ -1274,10 +1302,10 @@ async function copyText(text) {
   } catch (e) {
     const ta = document.createElement('textarea');
     ta.value = text; document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); } catch (e2) { toast('⚠️ Não foi possível copiar.'); ta.remove(); return; }
+    try { document.execCommand('copy'); } catch (e2) { toast('Não foi possível copiar.'); ta.remove(); return; }
     ta.remove();
   }
-  toast(`📋 "${text}" copiado!`);
+  toast(`"${text}" copiado!`);
 }
 
 /* ---------- 9. Exportação, impressão, backup ---------- */
@@ -1337,7 +1365,7 @@ async function exportXLSX() {
     const csv = '﻿' + [head.map(cell).join(';'), ...rows.map(r => head.map(h => cell(r[h])).join(';'))].join('\r\n');
     downloadFile(`expedientes_${todayStr()}.csv`, csv, 'text/csv;charset=utf-8');
   }
-  toast(`📊 ${rows.length} expediente(s) exportado(s) — conforme os filtros da tela.`);
+  toast(`${rows.length} expediente(s) exportado(s) — conforme os filtros da tela.`);
 }
 
 function describeView() {
@@ -1361,10 +1389,10 @@ async function importJSONFile(file) {
   try {
     parsed = JSON.parse(await file.text());
   } catch (e) {
-    toast('⚠️ Arquivo inválido: não é um JSON.'); return;
+    toast('Arquivo inválido: não é um JSON.'); return;
   }
   if (!parsed || !Array.isArray(parsed.lists) || !Array.isArray(parsed.cards)) {
-    toast('⚠️ Este arquivo não é um backup de expedientes.'); return;
+    toast('Este arquivo não é um backup de expedientes.'); return;
   }
   const incoming = normalizeStore(parsed);
   const current = store.cards.length;
@@ -1386,7 +1414,7 @@ async function importJSONFile(file) {
   ui.status = 'active'; ui.label = 'all'; ui.list = 'all';
   closeDrawer(true);
   renderAll();
-  toast(`📤 Backup importado: ${store.cards.length} expediente(s).`);
+  toast(`Backup importado: ${store.cards.length} expediente(s).`);
 }
 
 /* ---------- 10. Menu e conta ---------- */
@@ -1401,8 +1429,8 @@ function renderAccount() {
   }
   box.innerHTML = Sync.user ? `<div class="menu-sep"></div>
     <p class="muted xxs pad-s">Conectado como<br><b>${esc(Sync.user.email || '')}</b></p>
-    <button class="menu-item" data-action="refresh">🔄 Atualizar da nuvem</button>
-    <button class="menu-item" data-action="logout">🚪 Sair</button>` : '';
+    <button class="menu-item" data-action="refresh">Atualizar da nuvem</button>
+    <button class="menu-item" data-action="logout">Sair</button>` : '';
 }
 
 /* ---------- 11. Ações (cliques delegados) ---------- */
@@ -1423,11 +1451,18 @@ const ACTIONS = {
     saveUiPrefs(); renderWorkspace();
   },
   'toggle-group'(el) {
-    const g = { key: el.dataset.key, doneGroup: false };
-    const k = `${ui.status}|${g.key}`;
-    const current = el.querySelector('.group-title').classList.contains('collapsed');
-    ui.collapsed[k] = !current;
+    ui.collapsed[`${ui.status}|${el.dataset.key}`] = el.dataset.collapsed !== '1';
     saveUiPrefs(); renderWorkspace();
+  },
+  'filter-label'(el) {
+    ui.label = ui.label === el.dataset.id ? 'all' : el.dataset.id;
+    if (ui.status === 'trash') ui.status = 'active';
+    renderFilters(); renderStats(); renderWorkspace();
+  },
+  'filter-list'(el) {
+    ui.list = ui.list === el.dataset.id ? 'all' : el.dataset.id;
+    if (ui.status === 'trash') ui.status = 'active';
+    renderFilters(); renderStats(); renderWorkspace();
   },
   view(el) { openView(el.dataset.id); },
   edit(el) { if (canWrite()) openForm('edit', el.dataset.id); },
@@ -1460,7 +1495,7 @@ const ACTIONS = {
       }
       self.caseId = caseId; touchCard(self);
       updateDupBox(); renderWorkspace();
-      toast('🔗 Expedientes vinculados ao mesmo caso.');
+      toast('Expedientes vinculados ao mesmo caso.');
     }
   },
   'unlink-draft'() {
@@ -1488,7 +1523,7 @@ const ACTIONS = {
     touchCard(card);
     renderStats(); renderWorkspace();
     if (drawer.open && drawer.mode === 'view' && drawer.id === card.id) openView(card.id);
-    toast(card.completed ? '✅ Concluído — está na seção "Concluídos" até ser reaberto.' : '↺ Expediente reaberto.');
+    toast(card.completed ? 'Concluído — está na seção "Concluídos" até ser reaberto.' : 'Expediente reaberto.');
   },
   async trash(el) {
     if (!canWrite()) return;
@@ -1500,7 +1535,7 @@ const ACTIONS = {
     touchCard(card);
     if (drawer.open && drawer.id === card.id) closeDrawer(true);
     renderAll();
-    toast('🗑️ Movido para a lixeira.');
+    toast('Movido para a lixeira.');
   },
   restore(el) {
     if (!canWrite()) return;
@@ -1510,7 +1545,7 @@ const ACTIONS = {
     if (!getList(card.listId)) card.listId = firstActiveList().id;
     touchCard(card);
     renderAll();
-    toast('↺ Expediente restaurado.');
+    toast('Expediente restaurado.');
   },
   async purge(el) {
     if (!canWrite()) return;
@@ -1584,7 +1619,7 @@ const ACTIONS = {
     if (!canWrite()) return;
     const list = getList(el.dataset.id);
     if (!list) return;
-    if (store.lists.length <= 1) { toast('⚠️ É necessário manter ao menos uma etapa.'); return; }
+    if (store.lists.length <= 1) { toast('É necessário manter ao menos uma etapa.'); return; }
     const remaining = store.lists.filter(l => l.id !== list.id);
     // Destino: primeira etapa do mesmo tipo (aberta → aberta; concluída → concluída)
     const fallback = remaining.find(l => l.isDone === list.isDone) || remaining[0];
@@ -1601,10 +1636,10 @@ const ACTIONS = {
     renderListsModal(); renderAll();
   },
   'export-xlsx'() { closeMenu(); exportXLSX(); },
-  'export-json'() { closeMenu(); exportJSON(); toast('📥 Backup baixado.'); },
+  'export-json'() { closeMenu(); exportJSON(); toast('Backup baixado.'); },
   'pick-import'() { $('#importInput').click(); },
   print() { printView(); },
-  refresh() { closeMenu(); refreshFromCloud(false).then(() => toast('🔄 Atualizado.')); },
+  refresh() { closeMenu(); refreshFromCloud(false).then(() => toast('Atualizado.')); },
   async logout() {
     closeMenu();
     if (Sync.hasPending()) {
@@ -1730,8 +1765,6 @@ function bindEvents() {
     if (ui.status === 'trash') ui.status = 'active';
     debouncedSearch();
   });
-  $('#labelFilter').addEventListener('change', e => { ui.label = e.target.value; renderStats(); renderWorkspace(); });
-  $('#listFilter').addEventListener('change', e => { ui.list = e.target.value; renderStats(); renderWorkspace(); });
   $('#groupBy').addEventListener('change', e => { ui.groupBy = e.target.value; saveUiPrefs(); renderWorkspace(); });
   $('#warningDays').addEventListener('change', e => {
     if (!canWrite()) return;
@@ -1792,10 +1825,7 @@ function bindEvents() {
 }
 const debouncedDup = debounce(() => updateDupBox(), 300);
 
-function updateTodayLine() {
-  const t = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  $('#todayLine').textContent = `Secretaria de Saúde • ${t.charAt(0).toUpperCase()}${t.slice(1)}`;
-}
+function updateTodayLine() { renderStats(); }
 
 /* ---------- 13. Login (modo nuvem) ---------- */
 let authMode = 'login';
@@ -1888,7 +1918,7 @@ function bindAuth() {
         if (error) throw error;
         $('#authPassword').value = '';
         hideAuth();
-        toast('🔑 Senha alterada.');
+        toast('Senha alterada.');
       }
     } catch (err) {
       showAuth(authMode, authErrorText(err), true);
@@ -1918,7 +1948,7 @@ async function startSession(user) {
   } catch (err) {
     console.error(err);
     Sync.error = err;
-    if (!localRaw) toast('⚠️ Não foi possível carregar da nuvem. Verifique a conexão.');
+    if (!localRaw) toast('Não foi possível carregar da nuvem. Verifique a conexão.');
   }
   Sync.saveLocal();
   purgeOldTrash();
@@ -1952,7 +1982,7 @@ async function init() {
       if (k.startsWith(`${LS_DATA}:`) && !k.endsWith(':pending') && !k.endsWith(':local')) { raw = localStorage.getItem(k); break; }
     }
     store = raw ? normalizeStore(JSON.parse(raw)) : emptyStore();
-    $('#banner').innerHTML = `<div class="alert">⚠️ Sem conexão com a nuvem. Mostrando a última cópia salva neste navegador, <b>somente leitura</b>. Verifique a internet e recarregue a página.</div>`;
+    $('#banner').innerHTML = `<div class="alert">Sem conexão com a nuvem. Mostrando a última cópia salva neste navegador, <b>somente leitura</b>. Verifique a internet e recarregue a página.</div>`;
     renderAccount();
     renderAll();
     return;
