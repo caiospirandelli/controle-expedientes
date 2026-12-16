@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Controle de Expedientes — Secretaria de Saúde</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <!-- TELA DE LOGIN (somente no modo nuvem) -->
+  <div id="authScreen" class="auth" hidden>
+    <form id="authForm" class="auth-card" autocomplete="on">
+      <div class="brand-mark lg">☰</div>
+      <h1>Controle de Expedientes</h1>
+      <p class="muted" id="authHint">Entre para acessar seus expedientes.</p>
+      <div id="authFields">
+        <label class="lbl" for="authEmail">E-mail</label>
+        <input class="input" type="email" id="authEmail" autocomplete="username" required>
+        <label class="lbl" for="authPassword">Senha</label>
+        <input class="input" type="password" id="authPassword" autocomplete="current-password" minlength="8" required>
+      </div>
+      <p id="authMsg" class="auth-msg" hidden></p>
+      <button type="submit" class="btn primary block" id="authSubmit">Entrar</button>
+      <div class="auth-links" id="authLinks">
+        <button type="button" class="link" data-auth="signup">Criar acesso</button>
+        <button type="button" class="link" data-auth="forgot">Esqueci a senha</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- CABEÇALHO -->
+  <header class="topbar">
+    <div class="wrap topbar-in">
+      <div class="brand">
+        <div class="brand-mark">☰</div>
+        <div>
+          <div class="brand-line">
+            <h1>Controle de Expedientes</h1>
+            <span id="activeCounter" class="pill">0 em aberto</span>
+          </div>
+          <p class="muted xs" id="todayLine">Secretaria de Saúde</p>
+        </div>
+      </div>
+
+      <div class="filters">
+        <div class="search">
+          <svg class="ic search-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <input id="searchInput" class="input" type="search" placeholder="Buscar em tudo: protocolo, memorando, assunto, observações, etiqueta, data…">
+        </div>
+        <select id="labelFilter" class="input select"><option value="all">Todas as etiquetas</option></select>
+        <select id="listFilter" class="input select"><option value="all">Todas as etapas</option></select>
+      </div>
+
+      <div class="actions">
+        <span id="syncBadge" class="sync"></span>
+        <button class="btn primary" data-action="new">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 4v16m8-8H4"/></svg>
+          <span>Novo expediente</span>
+        </button>
+        <div class="menu-wrap">
+          <button class="btn icon" id="menuBtn" data-action="toggle-menu" title="Configurações, exportação e backup">
+            <svg class="ic lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          </button>
+          <div id="menu" class="menu" hidden>
+            <div class="menu-sec">
+              <label class="lbl" for="warningDays">Alerta amarelo</label>
+              <div class="row-inline"><input id="warningDays" class="input num" type="number" min="1" max="60"><span class="muted xs">dias antes do vencimento</span></div>
+            </div>
+            <button class="menu-item" data-action="open-labels">🏷️ Gerenciar etiquetas</button>
+            <button class="menu-item" data-action="open-lists">🗂️ Gerenciar etapas / listas</button>
+            <button class="menu-item" data-action="show-trash">🗑️ Lixeira <span id="menuTrashCount" class="muted"></span></button>
+            <div class="menu-sep"></div>
+            <button class="menu-item" data-action="export-xlsx">📊 Exportar para Excel</button>
+            <button class="menu-item" data-action="print">🖨️ Imprimir / salvar PDF</button>
+            <div class="menu-sep"></div>
+            <button class="menu-item" data-action="export-json">📥 Baixar backup (.json)</button>
+            <label class="menu-item">📤 Importar backup (.json)<input type="file" id="importInput" accept=".json,application/json" hidden></label>
+            <div id="menuAccount"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    <div id="banner"></div>
+    <div class="statbar">
+      <div id="statCards" class="stats"></div>
+      <div class="groupby">
+        <label for="groupBy" class="muted xs strong">Agrupar por</label>
+        <select id="groupBy" class="input select bare">
+          <option value="urgency">Semáforo (urgência)</option>
+          <option value="list">Etapa / lista</option>
+          <option value="none">Tabela única</option>
+        </select>
+      </div>
+    </div>
+    <div class="print-only print-head" id="printHead"></div>
+    <div id="workspace" class="workspace"></div>
+  </main>
+
+  <!-- PAINEL LATERAL (visualizar / criar / editar) -->
+  <div id="drawerBackdrop" class="backdrop" hidden data-action="close-drawer"></div>
+  <aside id="drawer" class="drawer" aria-hidden="true">
+    <div class="drawer-head">
+      <div class="drawer-titles">
+        <h2 id="drawerTitle">Expediente</h2>
+        <p id="drawerSub" class="muted xs"></p>
+      </div>
+      <button class="btn icon ghost" data-action="close-drawer" title="Fechar (Esc)">✕</button>
+    </div>
+    <div id="drawerBody" class="drawer-body"></div>
+    <div id="drawerFoot" class="drawer-foot"></div>
+  </aside>
+
+  <div id="modalRoot"></div>
+  <div id="confirmRoot"></div>
+  <div id="toast" class="toast"><span id="toastText"></span></div>
+
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

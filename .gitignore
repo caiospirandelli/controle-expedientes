@@ -1,0 +1,4 @@
+# Nunca versionar dados reais
+backup_*.json
+*.xlsx
+*.csv
