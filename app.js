@@ -695,6 +695,8 @@ function renderSyncBadge() {
     cls += ' s-err'; txt = 'Sem conexão com a nuvem'; title = 'Somente leitura. Verifique a internet e recarregue.';
   } else if (Sync.busy || (Sync.hasPending() && !Sync.error && navigator.onLine)) {
     cls += ' s-busy'; txt = 'Salvando na nuvem…';
+  } else if (Sync.error && navigator.onLine) {
+    cls += ' s-err'; txt = `Erro ao salvar na nuvem (${Sync.pendingCount()} pendente(s))`; title = 'A nuvem recusou o envio. As alterações estão guardadas neste navegador e o envio é tentado de novo a cada 15 segundos.';
   } else if (Sync.error || Sync.hasPending()) {
     cls += ' s-err'; txt = `${Sync.pendingCount()} alteração(ões) aguardando envio`; title = 'Estão guardadas neste navegador e serão enviadas assim que a conexão voltar.';
   } else if (Sync.lastOk) {

@@ -40,14 +40,9 @@ security definer
 set search_path = public
 as $$
 begin
+  -- to_jsonb(old) evita erro na tabela config, que não tem coluna "id"
   insert into public.historico (user_id, tabela, registro_id, operacao, data)
-  values (
-    old.user_id,
-    tg_table_name,
-    case when tg_table_name = 'expedientes' then old.id else null end,
-    tg_op,
-    old.data
-  );
+  values (old.user_id, tg_table_name, to_jsonb(old) ->> 'id', tg_op, old.data);
   return null;
 end;
 $$;
