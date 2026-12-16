@@ -1,14 +1,14 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Controle de Expedientes â€” Secretaria de SaÃºde</title>
+  <title>Controle de Expedientes — Secretaria de Saúde</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css?v=5">
 </head>
 <body>
 
@@ -16,7 +16,7 @@
   <div id="authScreen" class="auth" hidden>
     <form id="authForm" class="auth-card" autocomplete="on">
       <b class="auth-marca">Expedientes</b>
-      <span class="auth-org">Secretaria de SaÃºde</span>
+      <span class="auth-org">Secretaria de Saúde</span>
       <p class="auth-hint" id="authHint">Entre para acessar seus expedientes.</p>
       <div id="authFields">
         <label class="lbl" for="authEmail">E-mail</label>
@@ -36,17 +36,17 @@
   <div class="app">
     <!-- BARRA LATERAL -->
     <aside class="lateral">
-      <div class="marca"><b>Expedientes</b><span>Secretaria de SaÃºde</span></div>
+      <div class="marca"><b>Expedientes</b><span>Secretaria de Saúde</span></div>
       <button class="novo" data-action="new">+ Novo expediente</button>
       <div class="lateral-navs">
-        <nav id="navStatus" aria-label="SituaÃ§Ã£o"></nav>
+        <nav id="navStatus" aria-label="Situação"></nav>
         <nav id="navLabels" aria-label="Etiquetas"></nav>
         <nav id="navLists" aria-label="Etapas"></nav>
       </div>
       <div class="lateral-rodape">
         <span id="syncBadge" class="sync"></span>
         <div class="menu-wrap">
-          <button class="config" id="menuBtn" data-action="toggle-menu">ConfiguraÃ§Ãµes e backup</button>
+          <button class="config" id="menuBtn" data-action="toggle-menu">Configurações e backup</button>
           <div id="menu" class="menu" hidden>
             <div class="menu-sec">
               <label class="lbl" for="warningDays">Alerta de "perto de vencer"</label>
@@ -66,7 +66,7 @@
       </div>
     </aside>
 
-    <!-- CONTEÃšDO -->
+    <!-- CONTEÚDO -->
     <main class="conteudo">
       <div id="banner"></div>
       <div class="barra-topo">
@@ -77,10 +77,10 @@
         <div class="ferramentas">
           <label class="busca">
             <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-            <input id="searchInput" type="search" placeholder="Buscar por nÃºmero, assunto, observaÃ§Ã£o, etiqueta ou data">
+            <input id="searchInput" type="search" placeholder="Buscar por número, assunto, observação, etiqueta ou data">
           </label>
           <select id="groupBy" class="input select" aria-label="Agrupar por">
-            <option value="urgency">Agrupar por urgÃªncia</option>
+            <option value="urgency">Agrupar por urgência</option>
             <option value="list">Agrupar por etapa</option>
             <option value="none">Sem agrupamento</option>
           </select>
@@ -100,7 +100,7 @@
         <h2 id="drawerTitle">Expediente</h2>
         <p id="drawerSub" class="muted xs"></p>
       </div>
-      <button class="btn icon ghost" data-action="close-drawer" title="Fechar (Esc)" aria-label="Fechar">âœ•</button>
+      <button class="btn icon ghost" data-action="close-drawer" title="Fechar (Esc)" aria-label="Fechar">✕</button>
     </div>
     <div id="drawerBody" class="drawer-body"></div>
     <div id="drawerFoot" class="drawer-foot"></div>
@@ -110,8 +110,8 @@
   <div id="confirmRoot"></div>
   <div id="toast" class="toast" role="status"><span id="toastText"></span></div>
 
-  <script src="config.js?v=4"></script>
+  <script src="config.js?v=5"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
